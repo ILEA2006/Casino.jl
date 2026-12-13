@@ -228,21 +228,27 @@ else
 end
 
 #pari proposition (chiffre precis) sur un lancer
-function prop(x, gamer:: AbstractGamer)  
+function prop(craps::CrapsGame, x, gamer:: AbstractGamer)  
 res="null"
-s=readline()  
-print("lancer= ",x)
-if(x==s)
-  #gagne ta mise 
-  gamer.capital=gamer.capital+gamer.bet*30
-  gain=gamer.bet*30
-  res="gagné"
-else
-    gamer.capital=gamer.capital-gamer.bet
-    gain=-gamer.bet
-    res="perdu"
+a=rand(craps)
+if(x>1)&&(x<=12)
+    if(x==a)
+        if(a==7)||(a==6)||(a==8)
+            gain=gamer.bet*2
+        else            
+            gain=gamer.bet*30
+        end
+    gamer.capital=gamer.capital+gain
+    res="gagné"        
+    else
+        gamer.capital=gamer.capital-gamer.bet
+        gain=-gamer.bet
+        res="perdu"
+    end
+else 
+    error("entrez un nombre entre 1 (inclu) et 12(inclu)")
 end
-resultatc=ResultatCraps(gain, x, res)
+resultatc=ResultatCraps(gain, a, res)
 return gamer, resultatc
 end
 
