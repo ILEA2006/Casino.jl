@@ -24,6 +24,7 @@ function craps_app(; capital0::Int = 100, mise0::Int = 10)
     # ---------- état observable ----------
     pts       = Makie.Observable([Makie.Point2f(0, capital0)])
     cols      = Makie.Observable(Any[:gray])
+    roll_cap  = Makie.Observable("Dernier lancer")
     roll_txt  = Makie.Observable("-")
     res_txt   = Makie.Observable("Choisis ton pari, puis clique sur Lancer")
     res_col   = Makie.Observable(:gray40)
@@ -31,48 +32,54 @@ function craps_app(; capital0::Int = 100, mise0::Int = 10)
     stat_txt  = Makie.Observable("Parties : 0 | Victoires : 0")
     log_txt   = Makie.Observable("")
 
-    figC = Makie.Figure(size = (1200, 700), fontsize = 16)
+    fig = Makie.Figure(size = (1200, 760), fontsize = 16)
 
     # ---------- panneau de gauche : commandes ----------
-    ctrl = figC[1, 1] = Makie.GridLayout(tellheight = false)
+    ctrl = fig[1, 1] = Makie.GridLayout(tellheight = false)
     Makie.Label(ctrl[1, 1], "CRAPS", fontsize = 32, font = :bold, tellwidth = false)
     Makie.Label(ctrl[2, 1], "Pari", halign = :left, tellwidth = false)
-    side_menu = Makie.Menu(ctrl[3, 1], options = ["Pass line", "Don't pass"])
-    Makie.Label(ctrl[4, 1], "Pari complémentaire", halign = :left, tellwidth = false)
+    #menus
+    side_menu = Makie.Menu(ctrl[3, 1],options = ["Pass line", "Don't pass", "Proposition"])
+    Makie.Label(ctrl[4, 1], "Complément (pass line / don't pass)", halign = :left,fontsize = 13, tellwidth = false)
     opt_menu = Makie.Menu(ctrl[5, 1], options = ["Point seul", "+ Come"])
-    Makie.Label(ctrl[6, 1], "Mise", halign = :left, tellwidth = false)
-    bet_box = Makie.Textbox(ctrl[7, 1], stored_string = string(mise0),
-                      placeholder = "10", validator = Int, width = 220)
-    btn_roll  = Makie.Button(ctrl[8, 1], label = "Lancer",
-                       buttoncolor = Makie.RGBf(0.04, 0.67, 0.14), labelcolor = :white)
-    btn_100   = Makie.Button(ctrl[9, 1], label = "Jouer x100")
-    btn_reset = Makie.Button(ctrl[10, 1], label = "Réinitialiser")
-    Makie.Label(ctrl[11, 1], cap_txt, fontsize = 24, font = :bold, tellwidth = false)
-    Makie.Label(ctrl[12, 1], stat_txt, fontsize = 14, color = :gray40, tellwidth = false)
-    Makie.rowgap!(ctrl, 10)
-    Makie.colsize!(figC.layout, 1, Makie.Fixed(260))
+    Makie.Label(ctrl[6, 1], "Nombre parié (proposition)", halign = :left,fontsize = 13, tellwidth = false)
+    num_menu = Makie.Menu(ctrl[7, 1], options = [(string(n), n) for n in 2:12])
+    num_menu.i_selected[] = 6                      # 7 par défaut
+    Makie.Label(ctrl[8, 1], "Mise", halign = :left, tellwidth = false)
+    bet_box = Makie.Textbox(ctrl[9, 1], stored_string = string(mise0),
+                            placeholder = "10", validator = Int, width = 220)
+    #boutons
+    btn_roll  = Makie.Button(ctrl[10, 1], label = "Lancer",
+                             buttoncolor = Makie.RGBf(0.04, 0.67, 0.14), labelcolor = :white)
+    btn_100   = Makie.Button(ctrl[11, 1], label = "Jouer x100")
+    btn_reset = Makie.Button(ctrl[12, 1], label = "Réinitialiser")
+    Makie.Label(ctrl[13, 1], cap_txt, fontsize = 24, font = :bold, tellwidth = false)
+    Makie.Label(ctrl[14, 1], stat_txt, fontsize = 14, color = :gray40, tellwidth = false)
+    Makie.rowgap!(ctrl, 8)
+    Makie.colsize!(fig.layout, 1, Makie.Fixed(270))
 
     # le menu complémentaire dépend du pari choisi
     Makie.on(side_menu.selection) do s
-        opt_menu.options[] = s == "Pass line" ? ["Point seul", "+ Come"] :
-                                                ["Point seul", "+ Don't come"]
+        opt_menu.options[] = s == "Don't pass" ? ["Point seul", "+ Don't come"] :
+                                                 ["Point seul", "+ Come"]
         opt_menu.i_selected[] = 1
     end
 
     # ---------- panneau de droite : affichage ----------
-    right = figC[1, 2] = Makie.GridLayout()
-    Makie.Label(right[1, 1], "Dernier lancer (come-out)", fontsize = 14, color = :gray40)
+    right = fig[1, 2] = Makie.GridLayout()
+    Makie.Label(right[1, 1], roll_cap, fontsize = 14, color = :gray40)
     Makie.Label(right[2, 1], roll_txt, fontsize = 90, font = :bold)
     Makie.Label(right[3, 1], res_txt, fontsize = 22, color = res_col)
 
     ax = Makie.Axis(right[4, 1], title = "Évolution du capital",
-              xlabel = "Partie", ylabel = "Capital")
+                    xlabel = "Partie", ylabel = "Capital")
     Makie.hlines!(ax, [capital0], color = :gray, linestyle = :dash)
     Makie.lines!(ax, pts, color = :steelblue, linewidth = 2)
-    Makie.scatter!(ax, pts, color = cols, markersize = 10, strokewidth = 1.5, strokecolor = :white)
+    Makie.scatter!(ax, pts, color = cols, markersize = 10, strokewidth = 1.5,
+                   strokecolor = :white)
 
     Makie.Label(right[5, 1], log_txt, fontsize = 13, font = :regular,
-          halign = :left, justification = :left, tellwidth = false)
+                halign = :left, justification = :left, tellwidth = false)
     Makie.rowsize!(right, 4, Makie.Relative(0.55))
 
     # ---------- logique ----------
@@ -89,9 +96,21 @@ function craps_app(; capital0::Int = 100, mise0::Int = 10)
             return false
         end
         gamer.bet = b
-        opt = opt_menu.i_selected[] - 1            # 0 = point seul, 1 = avec come
-        jeu = side_menu.i_selected[] == 1 ? passline : dontpass
-        _, r = jeu(craps, gamer, opt)
+
+        mode = side_menu.i_selected[]                # 1 pass, 2 don't pass, 3 proposition
+        texte = ""
+        if mode == 3
+            x = num_menu.selection[]
+            _, r = prop(craps, x, gamer)
+            roll_cap[] = "Dernier lancer"
+            texte = "proposition sur $x : $(strip(r.res))"
+        else
+            opt = opt_menu.i_selected[] - 1          # 0 = point seul, 1 = avec come
+            jeu = mode == 1 ? passline : dontpass
+            _, r = jeu(craps, gamer, opt)
+            roll_cap[] = "Dernier lancer (come-out)"
+            texte = strip(r.res)
+        end
 
         n_parties[] += 1
         r.gain > 0 && (n_wins[] += 1)
@@ -99,10 +118,10 @@ function craps_app(; capital0::Int = 100, mise0::Int = 10)
         push!(cols[], r.gain > 0 ? :seagreen : (r.gain < 0 ? :crimson : :gray))
 
         roll_txt[] = string(r.sumd)
-        res_txt[]  = "$(strip(r.res))  ($(signe(r.gain)))"
+        res_txt[]  = "$texte  ($(signe(r.gain)))"
         res_col[]  = r.gain > 0 ? :seagreen : (r.gain < 0 ? :crimson : :gray40)
 
-        pushfirst!(log_lines, "#$(n_parties[])  [$(r.sumd)]  $(signe(r.gain))  $(strip(r.res))")
+        pushfirst!(log_lines, "#$(n_parties[])  [$(r.sumd)]  $(signe(r.gain))  $texte")
         length(log_lines) > 6 && pop!(log_lines)
         return true
     end
@@ -135,12 +154,14 @@ function craps_app(; capital0::Int = 100, mise0::Int = 10)
         empty!(log_lines)
         empty!(pts[]);  push!(pts[], Makie.Point2f(0, capital0))
         empty!(cols[]); push!(cols[], :gray)
+        roll_cap[] = "Dernier lancer"
         roll_txt[] = "-"
         res_txt[]  = "Choisis ton pari, puis clique sur Lancer"
         res_col[]  = :gray40
         rafraichir!()
     end
-    return figC
+
+    return fig
 end
 
 #%% code id=51e2d4

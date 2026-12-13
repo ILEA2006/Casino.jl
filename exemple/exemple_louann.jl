@@ -12,4 +12,4 @@ joueur1, res= dontpass(craps,joueur1, 0)
 
 #entrer le pari
 print("insérez votre pari: ")
-joueur1, res=prop(rand(craps),joueur1) #taper sur entrer 2 fois
+joueur1, res=prop(craps, 7,joueur1) #taper sur entrer 2 fois
