@@ -15,7 +15,7 @@ using Casino
 using WGLMakie
 
 #%% code id=5bb643
-function lancer_interface_yams(solde_depart=100.0; fig::Figure = Figure(size = (1000, 600)), on_retour = nothing)
+function lancer_interface_yams(solde_depart=100.0)
     # 1. Initialisation du joueur
     joueur = YamsGamer("Joueur 1", solde_depart, 0)
 
@@ -25,13 +25,8 @@ function lancer_interface_yams(solde_depart=100.0; fig::Figure = Figure(size = (
     obs_dernier_lance = Observable([0, 0, 0, 0, 0])
     obs_message = Observable("Prêt à lancer les dés !")
 
-    # Bouton retour si lancé depuis le menu principal
-    if !isnothing(on_retour)
-        btn_retour = Makie.Button(fig[0, 1], label = "← Retour au menu", halign = :left, buttoncolor = :gray90)
-        on(btn_retour.clicks) do _
-            on_retour()
-        end
-    end
+    # 3. Création de la figure (élargie pour le côte à côte)
+    fig = Figure(size = (1000, 600))
 
     # ==========================================
     # --- COLONNE GAUCHE : PANNEAU DE CONTRÔLE
@@ -41,24 +36,24 @@ function lancer_interface_yams(solde_depart=100.0; fig::Figure = Figure(size = (
     # Zone 1 : Jouer 1 partie
     Makie.Label(panneau_gauche[1, 1], "Mise unitaire :", halign=:left)
     slider_mise = Makie.Slider(panneau_gauche[1, 2], range = 1:1:50, startvalue = 5, width=150)
-    Makie.Label(panneau_gauche[1, 3], lift(x -> "$x €", slider_mise.value), halign=:left) 
+    Makie.Label(panneau_gauche[1, 3], @lift("$($(slider_mise.value)) €"), halign=:left) 
     btn_jouer = Makie.Button(panneau_gauche[2, 1:3], label = "Jouer 1 partie", buttoncolor = :lightblue)
 
     # Zone 2 : Simuler N parties
     Makie.Label(panneau_gauche[3, 1], "Nb parties :", halign=:left)
     slider_n = Makie.Slider(panneau_gauche[3, 2], range = 10:5:50, startvalue = 10, width=150)
-    Makie.Label(panneau_gauche[3, 3], lift(x -> "$x", slider_n.value), halign=:left)
+    Makie.Label(panneau_gauche[3, 3], @lift("$($(slider_n.value))"), halign=:left)
     btn_jouer_n = Makie.Button(panneau_gauche[4, 1:3], label = "Simuler N parties", buttoncolor = :lightgreen)
 
     # Zone 3 : Reset
     btn_reset = Makie.Button(panneau_gauche[5, 1:3], label = "Réinitialiser la partie", buttoncolor = :lightcoral)
 
-    # Espace vide
+    # Espace vide pour aérer entre les boutons et le texte
     Makie.Label(panneau_gauche[6, 1:3], "", height=20) 
 
     # Zone 4 : Affichage des résultats en direct
-    Makie.Label(panneau_gauche[7, 1:3], lift(s -> "Solde : $(round(s, digits=2)) €", obs_solde), fontsize = 24, font = :bold)
-    Makie.Label(panneau_gauche[8, 1:3], lift(d -> "Dés : $(join(d, " - "))", obs_dernier_lance), fontsize = 18)
+    Makie.Label(panneau_gauche[7, 1:3], @lift("Solde : $(round($(obs_solde), digits=2)) €"), fontsize = 24, font = :bold)
+    Makie.Label(panneau_gauche[8, 1:3], @lift("Dés : $(join($(obs_dernier_lance), " - "))"), fontsize = 18)
     Makie.Label(panneau_gauche[9, 1:3], obs_message, fontsize = 16, color = :purple)
 
     # ==========================================
@@ -106,6 +101,7 @@ function lancer_interface_yams(solde_depart=100.0; fig::Figure = Figure(size = (
                 res = jouerYams(joueur, mise)
                 push!(nouveaux_soldes, joueur.solde)
 
+                # On garde le meilleur lancer (gain le plus élevé, puis somme des dés)
                 if isnothing(meilleur_jeu) ||
                    (res.gain > meilleur_jeu.gain) ||
                    (res.gain == meilleur_jeu.gain && sum(res.des) > sum(meilleur_jeu.des))
