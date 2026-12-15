@@ -1,13 +1,16 @@
 try; import KaimonSlate; catch; error("This is a Kaimon Slate notebook — running it as plain Julia needs the KaimonSlate runtime in this environment. Add it with `import Pkg; Pkg.add(\"KaimonSlate\")`, or open it in Kaimon Slate."); end; KaimonSlate.standalone!(@__MODULE__; dir=@__DIR__)
 
 #%% code id=812f6f
+import Casino
 using Casino
+
+import WGLMakie
 using WGLMakie
 import WGLMakie.Makie
 
 WGLMakie.activate!()
 
-#%% code id=83c672
+#%% code id=3046d9
 function charger_interface(fichier)
 
     code = read(fichier, String)
@@ -18,88 +21,35 @@ function charger_interface(fichier)
 
         texte = strip(cellule)
 
-        # Ignorer les cellules Markdown
         startswith(texte, "@md") && continue
-
-        # Ignorer l'activation du projet
         startswith(texte, "import Pkg") && continue
-
-        # Ignorer le lancement automatique
         startswith(texte, "WGLMakie.activate!()") && continue
-
-        # Adapter temporairement le Craps
-        texte = replace(
-            texte,
-            "function craps_app(;" =>
-            "function craps_app(fig;"
-        )
-
-        texte = replace(
-            texte,
-            "fig = Makie.Figure(size = (1200, 760), fontsize = 16)" =>
-            ""
-        )
-
-        # Adapter temporairement le Yams
-        texte = replace(
-            texte,
-            "function lancer_interface_yams(solde_depart=100.0)" =>
-            "function lancer_interface_yams(solde_depart, fig)"
-        )
-
-        texte = replace(
-            texte,
-            "fig = Figure(size = (1000, 600))" =>
-            ""
-        )
 
         include_string(@__MODULE__, texte, fichier)
 
     end
 end
 
-#%% code id=8232cf
+#%% code id=8fb996
 charger_interface("notebooks/roulette.jl")
 charger_interface("notebooks/craps.jl")
 charger_interface("notebooks/yams.jl")
 
-#%% code id=c3ea02
+#%% code id=f4b31b
+# PALETTE DE COULEURS
+
 const ACCUEIL_FOND = "#101D16"
 const ACCUEIL_DORE = "#D9B66D"
 const ACCUEIL_VERT = "#254D37"
 
-#%% code id=5457f5
-function nettoyer_interface!(fig)
+#%% code id=be272f
+function accueil_casino()
 
-    for element in copy(fig.content)
-        delete!(element)
-    end
-
-    trim!(fig.layout)
-
-    # Récupération des dimensions
-    nb_lignes, nb_colonnes = size(fig.layout)
-
-    for i in 1:nb_colonnes
-        colsize!(fig.layout, i, Auto())
-    end
-
-    for i in 1:nb_lignes
-        rowsize!(fig.layout, i, Auto())
-    end
-
-    return fig
-end
-
-#%% code id=df3de3
-function menu_casino!(fig)
-
-    nettoyer_interface!(fig)
-
-    fig.scene.backgroundcolor[] = Makie.to_color(ACCUEIL_FOND)
-
-    
-    # TITRE
+    fig = Figure(
+        size = (1400, 900),
+        backgroundcolor = ACCUEIL_FOND,
+        figure_padding = 40
+    )
 
     Makie.Label(
         fig[1, 1:3],
@@ -130,10 +80,6 @@ function menu_casino!(fig)
         color = ACCUEIL_DORE
     )
 
-    # INFORMATIONS DES JEUX
-
-    jeux = [:roulette, :craps, :yams]
-
     noms = ["ROULETTE", "CRAPS", "YAMS"]
 
     symboles = ["◉", "⚄ ⚂", "⚀ ⚄ ⚅"]
@@ -144,7 +90,11 @@ function menu_casino!(fig)
         "Cinq dés\nLe jeu des combinaisons"
     ]
 
-    # CREATION DES PANNEAUX
+    fonctions = [
+        () -> accueil_roulette(),
+        () -> craps_app(),
+        () -> lancer_interface_yams(100.0)
+    ]
 
     for i in 1:3
 
@@ -177,8 +127,7 @@ function menu_casino!(fig)
             panneau[3, 1],
             descriptions[i],
             fontsize = 20,
-            color = :white,
-            justification = :center
+            color = :white
         )
 
         bouton = Makie.Button(
@@ -191,27 +140,73 @@ function menu_casino!(fig)
             height = 60
         )
 
-        rowgap!(panneau, 20)
-
         on(bouton.clicks) do _
-            ouvrir_jeu!(fig, jeux[i])
+    
+        @async begin
+    
+            fig_jeu = fonctions[i]()
+    
+            # Récupération des dimensions de l'interface
+            nb_lignes, nb_colonnes = size(fig_jeu.layout)
+    
+            # Création du bouton de retour
+            btn_retour = Makie.Button(
+                fig_jeu[nb_lignes + 1, 1:nb_colonnes],
+                label = "← RETOUR À L'ACCUEIL",
+                buttoncolor = ACCUEIL_DORE,
+                labelcolor = :black,
+                fontsize = 20,
+                width = 300,
+                height = 50
+            )
+    
+            # Action du bouton de retour
+            on(btn_retour.clicks) do _
+    
+                @async begin
+    
+                    display(accueil_casino())
+    
+                end
+    
+            end
+    
+            # Affichage du jeu
+            display(fig_jeu)
+    
         end
+    
+    end
+        rowgap!(panneau, 20)
 
     end
 
-    # PIED DE PAGE
-
     Makie.Label(
         fig[6, 1:3],
-        "Master 1 MIASHS | Statistique et Science des Données",
-        fontsize = 18,
+        "Université Grenoble Alpes",
+        fontsize = 20,
         color = ACCUEIL_DORE
     )
 
     Makie.Label(
         fig[7, 1:3],
-        "Université Grenoble Alpes | Logiciels spécialisés",
-        fontsize = 16,
+        "Master 1 MIASHS | Logiciels spécialisés",
+        fontsize = 17,
+        color = :white
+    )
+    
+    Makie.Label(
+        fig[8, 1:3],
+        "RÉALISÉ PAR",
+        fontsize = 20,
+        color = ACCUEIL_DORE,
+        font = :bold
+    )
+    
+    Makie.Label(
+        fig[9, 1:3],
+        "Lore IGOUWE |  Louann MELLINO  |  Noe DESSANLIS",
+        fontsize = 18,
         color = :white
     )
 
@@ -222,75 +217,9 @@ function menu_casino!(fig)
 
 end
 
-#%% code id=c1dba6
-function ouvrir_jeu!(fig, jeu)
-
-    nettoyer_interface!(fig)
-
-    # ROULETTE
-
-    if jeu == :roulette
-
-        fig.scene.backgroundcolor[] = Makie.to_color(ACCUEIL_FOND)
-
-        table_roulette!(fig, 0.0)
-
-    # CRAPS
-
-    elseif jeu == :craps
-
-        fig.scene.backgroundcolor[] = Makie.to_color(:white)
-
-        craps_app(fig)
-
-    # YAMS
-
-    elseif jeu == :yams
-
-        fig.scene.backgroundcolor[] = Makie.to_color(:white)
-
-        lancer_interface_yams(100.0, fig)
-
-    end
-
-    # BOUTON DE RETOUR
-
-    derniere_ligne = size(fig.layout)[1] + 1
-
-    btn_retour = Makie.Button(
-        fig[derniere_ligne, 1:2],
-        label = "← RETOUR À L'ACCUEIL",
-        buttoncolor = ACCUEIL_DORE,
-        labelcolor = :black,
-        fontsize = 20,
-        width = 300,
-        height = 50
-    )
-
-    on(btn_retour.clicks) do _
-        menu_casino!(fig)
-    end
-
-    return fig
-
-end
-
-#%% code id=81a60e
-function accueil_casino()
-
-    fig = Figure(
-        size = (1400, 1300),
-        backgroundcolor = ACCUEIL_FOND,
-        figure_padding = 30
-    )
-
-    menu_casino!(fig)
-
-    return fig
-end
-
-#%% code id=493c3b
+#%% code id=f4d8ed
 WGLMakie.activate!()
+Makie.inline!(true)
 
 fig_casino = accueil_casino()
 
