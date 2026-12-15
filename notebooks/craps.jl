@@ -165,9 +165,9 @@ function craps_app(; capital0::Int = 100, mise0::Int = 10)
 end
 
 #%% code id=51e2d4
-WGLMakie.activate!()
-figC = craps_app()
-display(figC)
+# WGLMakie.activate!()
+# figC = craps_app()
+# display(figC)
 
 # ╔═╡ Slate.config · per-notebook settings (Settings panel)
 #   docid = 94ba17ce-80e2-4afd-8610-97f415bfc05f
